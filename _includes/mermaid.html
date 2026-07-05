@@ -1,0 +1,18 @@
+<!-- 1. 引入 Mermaid JS (建议使用较新版本，如 10.x) -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+
+<!-- 2. 初始化 Mermaid -->
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "default", // 可选: default, dark, forest, neutral
+      securityLevel: "loose", // 允许 HTML 标签，如需更高安全性可设为 strict
+    });
+    
+    // 兼容旧版写法，确保所有 class 为 language-mermaid 的代码块被渲染
+    mermaid.run({
+      querySelector: '.language-mermaid',
+    });
+  });
+</script>

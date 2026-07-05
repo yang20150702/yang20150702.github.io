@@ -3,22 +3,18 @@ layout: post
 title: "强化学习推理尾延迟全栈根因分析（上）：现象、架构与系统层诊断"
 date: 2026-06-30
 tag:
-- vllm
+- rl
 comments: false
 mathjax: true
 ---
 
 > 本文围绕强化学习训练采样模块中观测到的推理尾延迟现象，通过穿透应用层（Ray + SHM 通信）和系统层（Linux NUMA / CPU 亲和性）进行根因分析。
 
----
-
 ## 摘要
 
 本文围绕强化学习训练采样模块中观测到的推理尾延迟现象（`p999_deschedule_ms` 在 VMware + `rt_runtime_us=500000` 下飙升至 400-470ms，而同一 VMware 环境在理想配置（`rt_runtime_us=950000` + SCHED_FIFO 可用）下仅为 0.02ms，差距达 4 个数量级）进行全栈根因分析。
 
 通过穿透 **应用层（Ray + SHM 通信）→ 系统层（Linux NUMA / CPU 亲和性）→ 微架构层（Cache / MESI）→ 虚拟化层（VMware 拓扑欺骗）** 四层，揭示尾延迟的物理根因不是单一因素，而是**主动穿透抽象的紧密依赖与抽象泄漏的交叉放大**——应用层为性能主动穿透 Ray/Linux 抽象（SHM 通信、CPU 亲和性），而虚拟化层的承诺失信（拓扑欺骗、co-scheduling 互锁）使这些优化手段的基础被破坏，两者叠加产生 4 个数量级的延迟放大。最终给出弃 VMware 走裸金属 + K8s 的迁移论证与验证指标。
-
----
 
 ## 术语表
 
@@ -44,8 +40,6 @@ mathjax: true
 | Ray | 分布式计算框架 |
 | K8s | Kubernetes 容器编排平台 |
 | vCPU/pCPU | 虚拟 CPU / 物理 CPU |
-
----
 
 ## 第一部分：问题描述——推理尾延迟的可观测现象
 
@@ -134,8 +128,6 @@ deschedule_ms = max(0.0, infer_time_ms - cpu_ms)     # 线程被换出CPU的空�
 - 是谁换出了推理线程？又是谁阻止了它回来？
 - 这两个问题的答案分布在不同的抽象层
 
----
-
 ## 第二部分：全栈根因分析的分层框架
 
 ### 2.1 四层抽象模型
@@ -159,8 +151,6 @@ deschedule_ms = max(0.0, infer_time_ms - cpu_ms)     # 线程被换出CPU的空�
 ### 2.3 核心论点
 
 **尾延迟是主动穿透抽象的紧密依赖与抽象泄漏的交叉放大。** 单看任一层都找不到完整答案，必须穿透四层才能定位真正的"换出者"与"阻止者"。
-
----
 
 ## 第三部分：应用层诊断——SHM 通信架构与 Ray 抽象
 
@@ -573,8 +563,6 @@ def apply_process_cpu_affinity(cpu_id: int) -> list[int]:
 - 业务层被迫穿透抽象（`cpu_affinity_runtime.py`），但穿透手段（CPU 亲和性）是否充分？
 - → 需进入系统层诊断
 
----
-
 ## 第四部分：系统层诊断——NUMA 局部性与 CPU 亲和性
 
 ### 4.1 概念地基：四名词的三层抽象模型
@@ -817,8 +805,6 @@ if not _sched_fifo_available:
 - 在物理机（NUMA=2）上，配合 `numactl --membind` 可修复
 - 但在 VM 内，系统层的修复能力被进一步削弱
 - → 需进入微架构层与虚拟化层诊断
-
----
 
 ## 本篇小结与预告
 

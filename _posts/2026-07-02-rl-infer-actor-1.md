@@ -145,7 +145,7 @@ self._response_lens = np.ndarray((self.slot_count,), dtype=np.int32, ...)
 | 项目 | 数值 | 说明 |
 |------|------|------|
 | RL 模型权重大小 | ~50MB（MmdnnMicroHalf，项目组使用） | 实测 |
-| 权重发布周期 | Learner 每 **10 训练步** 发布一次（`cache_intervals=10`） | 配置参数 |
+| 权重发布周期 | Learner 每 **100 训练步** 发布一次（`cache_intervals=100`） | 配置参数 |
 | 权重拉取周期 | ModelDispatcher 每 **3s** 轮询一次（`sync_weights_ref_time_intervals=3`） | 配置参数 |
 | 传输机制 | Ray Object Store：`ray.put(weights)` → ObjectRef → `ray.get(weights)` | 框架机制 |
 | **权重更新等效带宽** | 50MB ÷ 3s ≈ **~16.7 MB/s**（最坏情况） | — |
@@ -281,23 +281,24 @@ VM (NUMA=1) 是否生效  生效                失效                  生效�
 ```
 物理 CPU 0 (84核)               物理 CPU 1 (84核)
 ┌─────────────────────┐        ┌─────────────────────┐
-│ VM-A: 80核          │        │ VM-B: 80核          │
+│ VM-A: 84核          │        │ VM-B: 84核          │
 │ VM-B: 4核 (借调)    │        │ VM-A: 4核 (借调)    │
 └─────────────────────┘        └─────────────────────┘
+  88 vCPU > 84 pCPU              88 vCPU > 84 pCPU
       交叉重叠 ──────────────────→ 互锁
 ```
 
 VMware对多核大规格虚拟机采用 **严格协同调度（Relaxed Co-Scheduling）**：vCPU 必须同时调度才能推进。当 VM-A 需要 CPU 0 上被 VM-B 借走的 4 核时，必须等待 VM-B 释放——而 VM-B 可能同时正在等待 VM-A 释放 CPU 1 上的核。这种互锁的轮转重试周期在 **50-470ms** 级别。
 
-> **参考**：VMware vSphere Documentation — "CPU Scheduling in VMware ESXi"。co-scheduling overhead increases nonlinearly when vCPU-to-pCPU ratio exceeds 1:1。
+> **参考**：VMware vSphere Documentation "CPU Scheduling in VMware ESXi" — 讨论了多 vCPU 虚拟机在超分配场景下 co-scheduling 的开销非线性增长特性。
 
 **实测对比**：
 
 | 环境 | `p999_deschedule_ms` |
 |------|---------------------|
 | VMware（`rt_runtime_us=950000`，SCHED_FIFO 可用） | ≈ 0.02ms |
-| VM（`rt_runtime_us=500000`） | 400-470ms |
-| VM（`rt_runtime_us=800000`） | 55-147ms |
+| VMware（`rt_runtime_us=500000`） | 400-470ms |
+| VMware（`rt_runtime_us=800000`） | 55-147ms |
 
 > 注：0.02ms 并非裸金属实测值，而是 VMware 在 SCHED_FIFO 可用 + RT 预算充裕（950000μs）时的最优下限。
 

@@ -245,7 +245,7 @@ Sampler Actor 进程 (虚拟地址 VA1)          Infer Actor 进程 (虚拟地�
 
 **关键特性**：SHM 通信的数据**不经过内核协议栈**，不经过 TCP/IP 栈，不经过序列化/反序列化（项目里元数据是 JSON，但特征阵列是零拷贝映射）。数据通路完全在**用户态虚拟内存 → 物理内存**之间，因此它的性能完全由底层物理拓扑（NUMA/Socket）和微架构（Cache）决定。
 
-> **文献依据**：CSAPP §9.8 "Memory Mapping" 指出 mmap 共享内存区域的数据访问不经内核拷贝。Brendan Gregg, *Systems Performance* 2nd Ed. (2020), §7.4 "NUMA" 进一步指出："Shared memory performance is highly dependent on NUMA placement, since all processes sharing the region contend for the same physical memory location."
+> **文献依据**：CSAPP §9.8 "Memory Mapping" 指出 mmap 共享内存区域的数据访问不经内核拷贝。Brendan Gregg, *Systems Performance* 2nd Ed. (2020), §7.4 "NUMA" 进一步讨论了共享内存性能高度依赖 NUMA 放置策略，所有共享该区域的进程竞争同一物理内存位置。
 
 #### 3.2.3 SHM 在项目中的具体耦合点
 
@@ -261,7 +261,7 @@ shm = shared_memory.SharedMemory(
 shm.buf[:] = b"\x00" * len(shm.buf)
 ```
 
-根据 First-touch 策略（Drepper §6），这 12.3MB 的物理页**全部落在 owner 进程首次触碰时所在 NUMA node** 的内存条上。若 owner 在 node0（CPU 0-83），物理页在 Socket0 侧 DDR5；若 owner 在 node1，则在 Socket1 侧。
+根据 First-touch 策略（Drepper §6），这 12.0MB 的物理页**全部落在 owner 进程首次触碰时所在 NUMA node** 的内存条上。若 owner 在 node0（CPU 0-83），物理页在 Socket0 侧 DDR5；若 owner 在 node1，则在 Socket1 侧。
 
 此后所有 attach 该 SHM 的进程（Infer Actor）读取数据时：
 - 若进程在**同一 node** → 本地 DRAM 访问（约 80-100ns/访问）
@@ -325,7 +325,7 @@ Sampler Actor (用户态)                    Infer Actor (用户态)
 
 **关键特性**：Socket 通信的数据通路**经过内核协议栈**，有 2 次内核↔用户拷贝。数据在内核态的 `sk_buff` 中流转，物理页由内核 slab allocator 分配，**应用进程无法也不需要感知这些页落在哪个 NUMA node**。因此 Socket 通信对 NUMA 拓扑的敏感度远低于 SHM。
 
-> **文献依据**：Tanenbaum & Bos, *Modern Operating Systems* 4th Ed. (2015), §2.3 "Interprocess Communication" 指出："Socket communication passes data through the kernel's protocol stack, which copies data between user and kernel buffers. This decouples the data path from the physical memory topology of the application processes." Robert Love, *Linux System Programming* 2nd Ed. (2013), Ch.5 亦指出 socket 数据在内核 `sk_buff` 中，由内核统一管理物理内存。
+> **文献依据**：Tanenbaum & Bos, *Modern Operating Systems* 4th Ed. (2015), §2.3 讨论了 Socket 通信经内核协议栈传递数据、在内核与用户缓冲区之间拷贝的机制，这使数据通路与应用程序进程的物理内存拓扑解耦。Robert Love, *Linux System Programming* 2nd Ed. (2013), Ch.5 亦指出 socket 数据在内核 `sk_buff` 中，由内核统一管理物理内存。
 
 #### 3.3.3 Socket 的 NUMA 开销转移特性
 
@@ -336,7 +336,7 @@ Socket 通信的一个微妙特性：**它把 NUMA 代价从"数据通路"转移
 
 不过，由于系统调用开销（约 1-5μs）远小于 TCP 协议栈处理开销（约 50-200μs），Socket 的 NUMA 敏感度在实践中比 SHM 低一个数量级。
 
-> **文献依据**：Brendan Gregg, *Systems Performance* 2nd Ed. (2020), §10 "Network" 指出："TCP loopback latency is dominated by protocol stack processing and context switches, not by memory placement. NUMA effects on socket performance are secondary compared to the kernel stack overhead."
+>**文献依据**：Brendan Gregg, *Systems Performance* 2nd Ed. (2020), §10 "Network" 讨论了 TCP loopback 延迟主要由协议栈处理和上下文切换主导，内存放置策略对 Socket 性能的影响相对内核栈开销是次要的。
 
 #### 3.3.4 Socket 的零 false sharing 特性
 
@@ -384,7 +384,7 @@ Socket 通信:
 | 带宽瓶颈 | 内存带宽（约 153 GB/s/Socket，4 通道） | loopback 内存带宽（同量级） |
 | CPU 亲和性收益 | **高**（保持 cache 热 + 数据局部性） | 中（仅保持 cache 热） |
 
-> **文献依据**：AMD *EPYC 9004 Server Optimization Guide* (2023) §6 "NUMA Optimization" 建议："For shared memory workloads, use `numactl --membind` or `mbind()` to pin shared memory pages to the local node, and `sched_setaffinity` to bind accessing threads to the same node. For socket-based workloads, NUMA binding is less critical as the kernel manages buffer placement."
+> **文献依据**：AMD *EPYC 9004 Server Optimization Guide* (2023) §6 "NUMA Optimization" 建议对共享内存工作负载使用 `numactl --membind` 或 `mbind()` 将物理页绑定到本地节点，并用 `sched_setaffinity` 将访问线程绑定到同一节点；对 Socket 工作负载，NUMA 绑定不太关键，因为内核管理缓冲区放置。
 
 #### 3.4.3 延迟模型对比
 
@@ -445,7 +445,7 @@ Socket 单次通信延迟 (跨 node):
 **SHM 通信**：
 - 若 owner 进程在 node0 创建并清零 SHM → 物理页落 node0
 - 若 Infer Actor 也绑在 node0 → 全程本地访问，性能最优
-- 若 Infer Actor 被调度到 node1 → 每次访问经 xGMI，延迟 +50-100%
+- 若 Infer Actor 被调度到 node1 → 每次访问经 xGMI，延迟 +100-200%
 - **需要配合 `numactl --cpunodebind=0 --membind=0` 或 K8s single-numa-node**
 
 **Socket 通信**：
@@ -464,7 +464,7 @@ Socket 单次通信延迟 (跨 node):
 - 即使配了 `sched_setaffinity` 绑 vCPU，物理内存位置仍由VMware决定
 - **SHM 的 NUMA 局部性保证在 VM 内完全丧失**
 
-> **文献依据**：Brendan Gregg, *Systems Performance* 2nd Ed. (2020), §7.4 ："In virtualized environments, the guest OS may see a different NUMA topology than the physical hardware, which can cause unexpected memory placement. The guest's NUMA policy may have no effect on the actual physical memory location, which is managed by the hypervisor."
+> **文献依据**：Brendan Gregg, *Systems Performance* 2nd Ed. (2020), §7.4 — 在虚拟化环境中，Guest OS 可能看到与物理硬件不同的 NUMA 拓扑，导致非预期的内存放置；Guest 的 NUMA 策略可能对实际物理内存位置无效，因为物理内存由 hypervisor 管理。
 
 **Socket 通信**：
 - sk_buff 由内核 slab 分配，VM 内 slab 的物理页也由VMware管理

@@ -632,7 +632,7 @@ def apply_process_cpu_affinity(cpu_id: int) -> list[int]:
 | **本地 NUMA 内存**（同 Socket DDR5） | CPU → IOD → IMC → DDR5 | **~80-120ns** |
 | **远端 NUMA 内存**（跨 Socket xGMI） | CPU → IOD → xGMI → 对端 IOD → 对端 DDR5 | **~200-250ns** |
 
-> **文献背书**：AMD *EPYC 9004 Architecture Whitepaper* — Infinity Fabric（片内）延迟 ~10ns，xGMI（跨 Socket）延迟 ~200ns。AMD Publication 56693 Chapter 7 — Cache Coherence and NUMA。AnandTech *AMD EPYC 9654 Review* AIDA64 测试：本地 DDR5 ~120ns，跨 Socket ~230ns。
+> **文献背书**：AMD *EPYC 9004 Architecture Whitepaper* — Infinity Fabric（片内）延迟 ~10ns，xGMI（跨 Socket）延迟 ~200ns。AMD Publication 56693 Chapter 7 — Cache Coherence and NUMA。AnandTech *AMD EPYC 9004 Series Review* AIDA64 测试：本地 DDR5 ~120ns，跨 Socket ~230ns。
 
 #### 4.2.2 VMware 虚拟化节点配置
 
@@ -678,7 +678,7 @@ NUMA node(s):        2               # ← 真实 NUMA
 
 **后果**：VMware 调度器解决这种互锁的轮转重试周期在 **50ms ~ 470ms** 级别。此时，业务层即便启用了 SCHED_FIFO（最高实时优先级），其指令也会直接卡在半空中——因为 vCPU 根本没有在 pCPU 上运行。
 
-> **文献背书**：VMware vSphere Documentation: "CPU Scheduling in VMware ESXi" — co-scheduling overhead increases nonlinearly when vCPU-to-pCPU ratio exceeds 1:1。
+> **文献背书**：VMware vSphere Documentation "CPU Scheduling in VMware ESXi" — 讨论了多 vCPU 虚拟机在超分配场景下 co-scheduling 的开销非线性增长特性。
 
 **冲突 2：错误的虚拟拓扑欺骗 Linux 内核**
 
@@ -695,7 +695,7 @@ NUMA node(s):        2               # ← 真实 NUMA
 4. CPU 核心为跨 xGMI 总线抓取残余数据，触发硬件一致性协议
 5. 高频触发 **系统总线锁死（Bus Lock）**，CPU 流水线陷入数毫秒空转
 
-> **文献背书**：AMD Zen 4 架构白皮书 — 跨 CCD 的 L3 缓存访问延迟约 130ns，跨 Socket（xGMI）约 200-250ns。AMD Publication 56693 Chapter 7 — MESI 协议 invalidate 请求导致总线争用。Brendan Gregg, *Systems Performance* 2nd Ed. (2020), §7.4 — "In virtualized environments, the guest OS may see a different NUMA topology than the physical hardware, which can cause unexpected memory placement."
+> **文献背书**：AMD Zen 4 架构白皮书 — 跨 CCD 的 L3 缓存访问延迟约 130ns，跨 Socket（xGMI）约 200-250ns。AMD Publication 56693 Chapter 7 — MESI 协议 invalidate 请求导致总线争用。Brendan Gregg, *Systems Performance* 2nd Ed. (2020), §7.4 — 在虚拟化环境中，Guest OS 可能看到与物理硬件不同的 NUMA 拓扑，导致非预期的内存放置。
 
 ### 4.3 First-touch 策略的真相
 
@@ -796,7 +796,7 @@ if not _sched_fifo_available:
 
 > **文献背书**：Linux man page `sched(7)` — SCHED_FIFO 详解。CFS `prio_to_weight` 表（kernel/sched/core.c）。
 
-**SCHED_FIFO 的副作用**：需要 `rt_runtime_us > 0`（K8s cgroup 配置）。配置过低（500000）：SCHED_FIFO 被 throttle，反而加剧延迟（p999 飙至 400-470ms）。配置过高（800000）：占用 rt 预算过多。**在 VM 环境下是"治标不治本"且有害的。**
+**SCHED_FIFO 的副作用**：需要 `rt_runtime_us > 0`（K8s cgroup 配置）。配置过低（500000）：SCHED_FIFO 被 throttle，反而加剧延迟（p999 飙至 400-470ms）。提升到 800000 有所缓解（55-147ms）但仍不足，只有在 950000 时才接近理想（0.02ms）。**在 VM 环境下是"治标不治本"且有害的。**
 
 ### 4.8 系统层结论
 

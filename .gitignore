@@ -4,7 +4,7 @@ node_modules
 */.DS_Store
 */*/.DS_Store
 *.sh
+!setup.sh
 _includes/bak/
 .idea
-Gemfile.lock
 package-lock.json

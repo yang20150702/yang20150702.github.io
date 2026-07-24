@@ -1,7 +1,7 @@
 {
-  "name": "Hux Blog",
-  "short_name": "Hux Blog",
-  "description": "About an engineer & designer who loves web.",
+  "name": "Yang Blog",
+  "short_name": "Yang",
+  "description": "解码AI - 无限可能的创造力与想象力",
   "icons": [{
     "src": "icons/128.png",
     "sizes": "128x128",

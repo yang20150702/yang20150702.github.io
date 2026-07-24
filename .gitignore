@@ -8,3 +8,5 @@ node_modules
 _includes/bak/
 .idea
 package-lock.json
+.jekyll-cache
+.idea

@@ -1,3 +1,6 @@
+@use "variables" as *;
+@use "mixins" as *;
+
 .search-page {
   position: fixed;
   top: 0;
@@ -47,7 +50,7 @@
   }
 
   #search-input {
-    .monospace;
+    @include monospace;
 
     // poorman's reset
     border: none;
@@ -59,7 +62,7 @@
     width: 100%;
     font-size: 30px;
     font-weight: bold;
-    color: @gray-dark;
+    color: $gray-dark;
    
     @media only screen and (min-width: 768px) {
       margin-left: 20px;

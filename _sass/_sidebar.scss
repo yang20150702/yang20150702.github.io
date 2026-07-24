@@ -1,4 +1,4 @@
-@import "variables.less";
+@use "variables" as *;
 
 // Sidebar Components
 
@@ -17,29 +17,29 @@
 
 // Container of Sidebar, also Friends
 .sidebar-container {
-  color: @gray-light;
+  color: $gray-light;
   font-size: 14px;
   h5 {
-    color: @brand-gray;
+    color: $brand-gray;
     padding-bottom: 1em;
     a {
-      color: @brand-gray !important;
+      color: $brand-gray !important;
       text-decoration: none;
     }
   }
   a {
-    color: @gray-light !important;
+    color: $gray-light !important;
     &:hover,
     &:active {
-      color: @brand-primary !important;
+      color: $brand-primary !important;
     }
   }
   .tags {
     a {
-      border-color: @gray-light;
+      border-color: $gray-light;
       &:hover,
       &:active {
-        border-color: @brand-primary;
+        border-color: $brand-primary;
       }
     }
   }

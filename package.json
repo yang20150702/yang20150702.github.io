@@ -7,9 +7,9 @@
         "node": ">=16"
     },
     "scripts": {
-        "start": "bundle exec jekyll build && bundle exec puma -b tcp://0.0.0.0:4001",
+        "start": "bundle exec jekyll build && cp _site/css/hux-blog.css css/hux-blog.css && bundle exec puma -b tcp://0.0.0.0:4001",
         "stop": "kill -9 $(lsof -ti :4001) 2>/dev/null && echo 'Stopped' || echo 'Nothing to stop'",
-        "build": "bundle exec jekyll build",
+        "build": "bundle exec jekyll build && cp _site/css/hux-blog.css css/hux-blog.css",
         "boil": "git push boilerplate boilerplate:master",
         "push": "git push origin master --tag"
     }

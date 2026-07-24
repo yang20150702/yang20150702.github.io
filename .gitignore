@@ -9,4 +9,4 @@ _includes/bak/
 .idea
 package-lock.json
 .jekyll-cache
-.idea
+.ideacss/hux-blog.scss

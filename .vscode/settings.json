@@ -1,0 +1,13 @@
+{
+  "terminal.integrated.automationProfile.linux": {
+    "path": "/usr/bin/zsh",
+    "args": ["-l", "-i"]
+  },
+  "terminal.integrated.defaultProfile.linux": "zsh-login",
+  "terminal.integrated.profiles.linux": {
+    "zsh-login": {
+      "path": "zsh",
+      "args": ["-l"]
+    }
+  }
+}

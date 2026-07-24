@@ -1,8 +1,6 @@
 source 'https://mirrors.aliyun.com/rubygems/'
-gem 'jekyll-paginate'
-gem 'jekyll-sitemap'
-
 gem "jekyll", "~> 4.0"
-gem "rank"
-
-gem "webrick", "~> 1.7"
+gem "jekyll-paginate", "~> 1.1"
+gem "jekyll-sitemap", "~> 1.4"
+gem "puma", "~> 6.0"
+gem "rackup", "~> 2.0"
